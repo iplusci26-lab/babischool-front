@@ -588,6 +588,17 @@ export function useStudentAttendance() {
   
   ]);
 
+  const handleSelectedClassroomChange = (
+    classroomId: string
+  ) => {
+    // Réinitialiser les données de l'ancienne classe
+    setSelectedClassroom(classroomId);
+    setSelectedOption("");
+    setAttendanceOptions([]);
+    setDashboard(null);
+    setPendingChanges({});
+  };
+
   return {
 
   dashboard,
@@ -604,7 +615,7 @@ export function useStudentAttendance() {
 
   selectedDate,
 
-  setSelectedClassroom,
+  setSelectedClassroom: handleSelectedClassroomChange,
 
   setSelectedDate,
 

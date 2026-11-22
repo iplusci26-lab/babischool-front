@@ -171,7 +171,7 @@ export default function Topbar() {
 
   }, []);
 
-  useNotificationsSocket({
+  /*useNotificationsSocket({
 
     onNotification: (
       notification
@@ -202,7 +202,7 @@ export default function Topbar() {
   
 
     },
-  });
+  });*/
 
   useMessagingSocket();
 
