@@ -1,3 +1,4 @@
+
 "use client";
 
 import {
@@ -19,6 +20,10 @@ import {
   ASSESSMENT_STATUS_COLORS,
   ASSESSMENT_TYPE_LABELS,
 } from "../types";
+
+// ==========================================================
+// PROPS
+// ==========================================================
 
 interface AssessmentTableProps {
 
@@ -42,13 +47,24 @@ interface AssessmentTableProps {
     assessment: Assessment
   ) => void;
 
+  currentPage: number;
+
+  totalPages: number;
+
+  totalItems: number;
+
+  onPageChange: (
+    page: number
+  ) => void;
+
 }
 
- /* ==========================================================
-   * FORMAT DATE
-   * ========================================================== */
+// ==========================================================
+// FORMAT DATE
+// ==========================================================
 
- function formatDate(date?: string | null) {
+function formatDate(date?: string | null) {
+
   if (!date) {
     return "-";
   }
@@ -64,7 +80,12 @@ interface AssessmentTableProps {
     month: "2-digit",
     year: "numeric",
   });
+
 }
+
+// ==========================================================
+// COMPONENT
+// ==========================================================
 
 export default function AssessmentTable({
 
@@ -80,7 +101,19 @@ export default function AssessmentTable({
 
   onPublish,
 
+  currentPage,
+
+  totalPages,
+
+  totalItems,
+
+  onPageChange,
+
 }: AssessmentTableProps) {
+
+  // ========================================================
+  // COLUMNS
+  // ========================================================
 
   const columns: DataTableColumn<Assessment>[] = [
 
@@ -92,7 +125,7 @@ export default function AssessmentTable({
       render: (assessment) => (
 
         <div>
-          
+
           <h2 className="font-semibold text-black">
 
             {
@@ -103,14 +136,11 @@ export default function AssessmentTable({
 
           </h2>
 
-
-          <p className="font-gray-400">
+          <p className="text-sm text-gray-400">
 
             Enregistré le {formatDate(assessment.created_at)}
 
           </p>
-
-          
 
         </div>
 
@@ -148,14 +178,13 @@ export default function AssessmentTable({
     {
       key: "date_assessment",
 
-      title: "Date evaluation ",
+      title: "Date évaluation",
 
       render: (assessment) => (
 
-          formatDate(assessment.date_assessment)
-        )
-        
-    
+        formatDate(assessment.date_assessment)
+
+      ),
     },
 
     {
@@ -203,9 +232,7 @@ export default function AssessmentTable({
 
         <StatusBadge
 
-          label={
-            assessment.status_label
-          }
+          label={assessment.status_label}
 
           color={
             ASSESSMENT_STATUS_COLORS[
@@ -230,78 +257,43 @@ export default function AssessmentTable({
           actions={[
 
             {
-
               label: "Voir",
 
-              icon: (
-                <Eye size={16} />
-              ),
+              icon: <Eye size={16} />,
 
-              onClick: () =>
-                onView(
-                  assessment
-                ),
-
+              onClick: () => onView(assessment),
             },
 
             {
-
               label: "Modifier",
 
-              icon: (
-                <Pencil size={16} />
-              ),
+              icon: <Pencil size={16} />,
 
-              onClick: () =>
-                onEdit(
-                  assessment
-                ),
-
+              onClick: () => onEdit(assessment),
             },
 
             ...(assessment.can_publish
 
               ? [
-
                   {
+                    label: "Publier",
 
-                    label:
-                      "Publier",
+                    icon: <Send size={16} />,
 
-                    icon: (
-                      <Send
-                        size={16}
-                      />
-                    ),
-
-                    onClick: () =>
-                      onPublish(
-                        assessment
-                      ),
-
+                    onClick: () => onPublish(assessment),
                   },
-
                 ]
 
               : []),
 
             {
-
               label: "Supprimer",
 
-              icon: (
-                <Trash2
-                  size={16}
-                />
-              ),
+              icon: <Trash2 size={16} />,
 
               danger: true,
 
-              onClick: () =>
-                onDelete(
-                  assessment
-                ),
-
+              onClick: () => onDelete(assessment),
             },
 
           ]}
@@ -312,6 +304,10 @@ export default function AssessmentTable({
     },
 
   ];
+
+  // ========================================================
+  // RENDER
+  // ========================================================
 
   return (
 
@@ -324,6 +320,14 @@ export default function AssessmentTable({
       loading={loading}
 
       emptyMessage="Aucune évaluation trouvée."
+
+      currentPage={currentPage}
+
+      totalPages={totalPages}
+
+      totalItems={totalItems}
+
+      onPageChange={onPageChange}
 
     />
 

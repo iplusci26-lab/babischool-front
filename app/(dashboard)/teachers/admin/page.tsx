@@ -179,7 +179,7 @@ export default function TeachersPage() {
 
       toast.error(
         backendMessage ||
-          "Erreur lors de la création de l'enseignant."
+          "Ce numéro existe déjà dans le system."
       );
     } finally {
       setLoading(false);

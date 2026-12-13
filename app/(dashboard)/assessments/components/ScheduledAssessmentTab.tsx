@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useState } from "react";
@@ -13,6 +14,7 @@ import AssessmentFilters from "./AssessmentFilters";
 import AssessmentForm from "./AssessmentForm";
 import AssessmentTable from "./AssessmentTable";
 
+import { Assessment } from "../types";
 import { useAssessment } from "../hooks/useAssessment";
 
 export default function ScheduledAssessmentTab() {
@@ -53,15 +55,25 @@ export default function ScheduledAssessmentTab() {
 
     closeEdition,
 
+    // PAGINATION
+    currentPage,
+
+    totalPages,
+
+    totalItems,
+
+    setCurrentPage,
+
   } = useAssessment("scheduled");
 
   const [
-
     drawerOpen,
-
     setDrawerOpen,
-
   ] = useState(false);
+
+  // ==========================================================
+  // NOUVELLE PROGRAMMATION
+  // ==========================================================
 
   function handleNew() {
 
@@ -71,17 +83,23 @@ export default function ScheduledAssessmentTab() {
 
   }
 
+  // ==========================================================
+  // MODIFICATION
+  // ==========================================================
+
   function handleEdit(
-    assessment: any
+    assessment: Assessment
   ) {
 
-    editAssessment(
-      assessment
-    );
+    editAssessment(assessment);
 
     setDrawerOpen(true);
 
   }
+
+  // ==========================================================
+  // SAUVEGARDE
+  // ==========================================================
 
   async function handleSave() {
 
@@ -91,6 +109,10 @@ export default function ScheduledAssessmentTab() {
 
   }
 
+  // ==========================================================
+  // FERMETURE DRAWER
+  // ==========================================================
+
   function handleClose() {
 
     closeEdition();
@@ -99,11 +121,17 @@ export default function ScheduledAssessmentTab() {
 
   }
 
+  // ==========================================================
+  // RENDER
+  // ==========================================================
+
   return (
 
     <div className="space-y-8">
 
+      {/* ================================================== */}
       {/* HEADER */}
+      {/* ================================================== */}
 
       <div className="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
 
@@ -152,13 +180,17 @@ export default function ScheduledAssessmentTab() {
 
       </div>
 
+      {/* ================================================== */}
       {/* SUMMARY */}
+      {/* ================================================== */}
 
       <AssessmentSummary
         summary={summary}
       />
 
+      {/* ================================================== */}
       {/* FILTERS */}
+      {/* ================================================== */}
 
       <AssessmentFilters
 
@@ -174,14 +206,16 @@ export default function ScheduledAssessmentTab() {
 
       />
 
+      {/* ================================================== */}
       {/* TABLE */}
+      {/* ================================================== */}
 
       <AssessmentTable
 
         assessments={assessments}
 
         loading={loading}
-        //onGrade={() => {}}
+
         onView={() => {}}
 
         onEdit={handleEdit}
@@ -193,11 +227,23 @@ export default function ScheduledAssessmentTab() {
           )
 
         }
+
         onPublish={() => {}}
+
+        // PAGINATION
+        currentPage={currentPage}
+
+        totalPages={totalPages}
+
+        totalItems={totalItems}
+
+        onPageChange={setCurrentPage}
 
       />
 
+      {/* ================================================== */}
       {/* DRAWER */}
+      {/* ================================================== */}
 
       <Drawer
 

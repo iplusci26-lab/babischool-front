@@ -24,6 +24,14 @@ export default function AssessmentTab() {
 
     assessments,
 
+    currentPage,
+
+    totalPages,
+
+    totalItems,
+
+    setCurrentPage,
+
     classrooms,
 
     subjects,
@@ -284,6 +292,14 @@ console.log("-------------- ",error)
             )
 
           }
+
+          currentPage={currentPage}
+
+          totalPages={totalPages}
+
+          totalItems={totalItems}
+
+          onPageChange={setCurrentPage}
 
         />
 

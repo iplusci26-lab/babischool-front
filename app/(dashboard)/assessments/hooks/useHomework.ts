@@ -1,3 +1,4 @@
+
 "use client";
 
 import {
@@ -19,6 +20,12 @@ import {
   Subject,
   Term,
 } from "../types";
+
+// ===========================================================
+// CONFIGURATION PAGINATION
+// ===========================================================
+
+const PAGE_SIZE = 10;
 
 // ===========================================================
 // FORMULAIRE INITIAL
@@ -153,6 +160,12 @@ export function useHomework() {
   const [error, setError] = useState("");
 
   // =========================================================
+  // PAGINATION
+  // =========================================================
+
+  const [currentPage, setCurrentPage] = useState(1);
+
+  // =========================================================
   // CHARGEMENT DES DONNÉES
   // =========================================================
 
@@ -199,6 +212,9 @@ export function useHomework() {
       setError(message);
       toast.error(message);
 
+      setHomeworks([]);
+      setClassrooms([]);
+      setSubjects([]);
       setTerms([]);
     } finally {
       setLoading(false);
@@ -359,6 +375,11 @@ export function useHomework() {
       );
 
       resetForm();
+
+      // Revenir à la première page après une création
+      // ou une modification.
+      setCurrentPage(1);
+
       await loadData();
 
       return true;
@@ -434,8 +455,8 @@ export function useHomework() {
 
       const matchesSearch =
         !search ||
-        hw.title.toLowerCase().includes(search) ||
-        hw.description.toLowerCase().includes(search);
+        (hw.title || "").toLowerCase().includes(search) ||
+        (hw.description || "").toLowerCase().includes(search);
 
       const matchesClassroom =
         !filters.classroom ||
@@ -465,6 +486,8 @@ export function useHomework() {
 
   // =========================================================
   // SUMMARY
+  // Les statistiques portent sur tous les résultats filtrés,
+  // pas uniquement sur les exercices de la page courante.
   // =========================================================
 
   const summary = useMemo<HomeworkSummary>(() => ({
@@ -484,6 +507,46 @@ export function useHomework() {
   }), [filteredHomeworks]);
 
   // =========================================================
+  // CHANGEMENT DES FILTRES
+  // =========================================================
+
+  const handleFiltersChange = useCallback(
+    (newFilters: HomeworkFilters) => {
+      setFilters(newFilters);
+      setCurrentPage(1);
+    },
+    []
+  );
+
+  // =========================================================
+  // PAGINATION DES EXERCICES FILTRÉS
+  // =========================================================
+
+  const totalItems = filteredHomeworks.length;
+
+  const totalPages = Math.max(
+    1,
+    Math.ceil(totalItems / PAGE_SIZE)
+  );
+
+  // Évite de rester sur une page inexistante après suppression
+  // ou changement du nombre de résultats.
+  useEffect(() => {
+    if (currentPage > totalPages) {
+      setCurrentPage(totalPages);
+    }
+  }, [currentPage, totalPages]);
+
+  const paginatedHomeworks = useMemo(() => {
+    const startIndex = (currentPage - 1) * PAGE_SIZE;
+
+    return filteredHomeworks.slice(
+      startIndex,
+      startIndex + PAGE_SIZE
+    );
+  }, [filteredHomeworks, currentPage]);
+
+  // =========================================================
   // CHARGEMENT INITIAL
   // =========================================================
 
@@ -496,7 +559,8 @@ export function useHomework() {
   // =========================================================
 
   return {
-    homeworks: filteredHomeworks,
+    homeworks: paginatedHomeworks,
+
     classrooms,
     subjects,
     terms,
@@ -505,7 +569,7 @@ export function useHomework() {
     setForm,
 
     filters,
-    setFilters,
+    setFilters: handleFiltersChange,
 
     summary,
 
@@ -521,5 +585,12 @@ export function useHomework() {
     closeEdition,
 
     reload: loadData,
+
+    // Pagination
+    currentPage,
+    totalPages,
+    totalItems,
+    pageSize: PAGE_SIZE,
+    setCurrentPage,
   };
 }

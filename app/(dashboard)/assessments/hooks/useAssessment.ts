@@ -112,6 +112,15 @@ export function useAssessment(
     setSubmitting,
   ] = useState(false);
 
+  const [currentPage, setCurrentPage] = useState(1);
+const [totalItems, setTotalItems] = useState(0);
+const pageSize = 10;
+
+const totalPages = Math.max(
+  1,
+  Math.ceil(totalItems / pageSize)
+);
+
   const [
     error,
     setError,
@@ -120,91 +129,90 @@ export function useAssessment(
   // ==========================================================
   // CHARGEMENT
   // ==========================================================
-
   const loadData = useCallback(
     async () => {
-
       try {
-
         setLoading(true);
-
         setError("");
-
+  
         const [
-
           assessmentsRes,
-
           classroomsRes,
-
           subjectsRes,
-
           termsRes,
-
         ] = await Promise.all([
-
-          api.get(
-            "/academics/assessments/",
-            {
-              params: {
-                category,
-              },
-            }
-          ),
-
-          api.get(
-            "/students/classrooms/"
-          ),
-
-          api.get(
-            "/academics/subjects/"
-          ),
-
-          api.get(
-            "/academics/terms/"
-          ),
-
+          api.get("/academics/assessments/", {
+            params: {
+              category,
+              page: currentPage,
+              page_size: pageSize,
+              classroom: filters.classroom || undefined,
+              subject: filters.subject || undefined,
+              term: filters.term || undefined,
+              assessment_type:
+                filters.assessment_type || undefined,
+            },
+          }),
+  
+          api.get("/students/classrooms/"),
+          api.get("/academics/subjects/"),
+          api.get("/academics/terms/"),
         ]);
-
+  
+        const assessmentData = assessmentsRes.data;
+  
         setAssessments(
-          assessmentsRes.data ?? []
+          assessmentData.results ?? []
         );
-
+  
+        setTotalItems(
+          assessmentData.count ?? 0
+        );
+  
         setClassrooms(
           classroomsRes.data.results ??
           classroomsRes.data
         );
-
+  
         setSubjects(
           subjectsRes.data.results ??
           subjectsRes.data
         );
-
+  
         setTerms(
           termsRes.data.results ??
           termsRes.data
         );
-
+  
       } catch (error) {
-       
         console.error(
           "Erreur chargement évaluations :",
           error
         );
-
+  
         setError(
           "Impossible de charger les évaluations."
         );
-
       } finally {
-
         setLoading(false);
-
       }
-
     },
-    [category]
+    [
+      category,
+      currentPage,
+      filters.classroom,
+      filters.subject,
+      filters.term,
+      filters.assessment_type,
+    ]
   );
 
+  const handleFiltersChange = (
+    newFilters: AssessmentFilters
+  ) => {
+    setFilters(newFilters);
+    setCurrentPage(1);
+  };
   // ==========================================================
   // RESET
   // ==========================================================
@@ -531,113 +539,30 @@ export function useAssessment(
   // FILTRES
   // ==========================================================
 
-  const filteredAssessments =
-    useMemo(
-      () => {
-
-        return assessments.filter(
-          (assessment) => {
-
-            const search =
-              filters.search
-                .toLowerCase();
-
-            return (
-
-              /**(
-                !search ||
-
-                assessment.title
-                  .toLowerCase()
-                  .includes(search)
-              )
-
-              &&*/
-
-              (
-                !filters.classroom ||
-
-                assessment.classroom ===
-                filters.classroom
-              )
-
-              &&
-
-              (
-                !filters.subject ||
-
-                assessment.subject ===
-                filters.subject
-              )
-
-              &&
-
-              (
-                !filters.term ||
-
-                assessment.term ===
-                filters.term
-              )
-
-              &&
-
-              (
-                !filters.assessment_type ||
-
-                assessment.assessment_type ===
-                filters.assessment_type
-              )
-
-            );
-
-          }
-        );
-
-      },
-      [
-        assessments,
-        filters,
-      ]
-    );
-
   // ==========================================================
   // SUMMARY
   // ==========================================================
-
-  const summary =
-    useMemo<AssessmentSummary>(
-      () => ({
-
-        total:
-          filteredAssessments.length,
-
-        homework:
-          filteredAssessments.filter(
-            (assessment) =>
-              assessment.assessment_type ===
-              "homework"
-          ).length,
-
-        test:
-          filteredAssessments.filter(
-            (assessment) =>
-              assessment.assessment_type ===
-              "test"
-          ).length,
-
-        exam:
-          filteredAssessments.filter(
-            (assessment) =>
-              assessment.assessment_type ===
-              "exam"
-          ).length,
-
-      }),
-      [
-        filteredAssessments,
-      ]
-    );
-
+  const summary = useMemo<AssessmentSummary>(
+    () => ({
+      total: totalItems,
+  
+      homework: assessments.filter(
+        (assessment) =>
+          assessment.assessment_type === "homework"
+      ).length,
+  
+      test: assessments.filter(
+        (assessment) =>
+          assessment.assessment_type === "test"
+      ).length,
+  
+      exam: assessments.filter(
+        (assessment) =>
+          assessment.assessment_type === "exam"
+      ).length,
+    }),
+    [assessments, totalItems]
+  );
   // ==========================================================
   // INITIALISATION
   // ==========================================================
@@ -657,9 +582,8 @@ export function useAssessment(
 
   return {
 
-    assessments:
-      filteredAssessments,
-
+    assessments,
+      
     classrooms,
 
     subjects,
@@ -682,7 +606,15 @@ export function useAssessment(
 
     setForm,
 
-    setFilters,
+    setFilters: handleFiltersChange,
+
+    currentPage,
+
+    totalPages,
+
+    totalItems,
+
+    setCurrentPage,
 
     editAssessment,
 
