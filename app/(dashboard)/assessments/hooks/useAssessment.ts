@@ -1,9 +1,9 @@
+
 "use client";
 
 import {
   useCallback,
   useEffect,
-  useMemo,
   useState,
 } from "react";
 
@@ -19,183 +19,288 @@ import {
   Term,
 } from "../types";
 
+// ==========================================================
+// FORMULAIRE INITIAL
+// ==========================================================
+
 const INITIAL_FORM: AssessmentFormData = {
-
   classroom: "",
-
   classroom_group: "",
-
   subject: "",
-
   term: "",
-
-  //title: "",
-
   assessment_type: "",
-
   max_score: 20,
-
   weight: 1,
-
   date_assessment: "",
-
   category: "class",
-
 };
+
+// ==========================================================
+// FILTRES INITIAUX
+// ==========================================================
 
 const INITIAL_FILTERS: AssessmentFilters = {
-
   search: "",
-
   classroom: "",
-
   subject: "",
-
   term: "",
-
   assessment_type: "",
-
 };
+
+// ==========================================================
+// PAGINATION
+// ==========================================================
+
+const PAGE_SIZE = 10;
+
+// ==========================================================
+// SUMMARY INITIAL
+// ==========================================================
+
+const INITIAL_SUMMARY: AssessmentSummary = {
+  total: 0,
+  homework: 0,
+  test: 0,
+  exam: 0,
+};
+
+// ==========================================================
+// EXTRACTION ERREUR
+// ==========================================================
+
+function getErrorMessage(
+  error: any,
+  fallback: string
+): string {
+
+  const data = error?.response?.data;
+
+  if (typeof data?.detail === "string") {
+    return data.detail;
+  }
+
+  if (data?.non_field_errors) {
+    return Array.isArray(data.non_field_errors)
+      ? data.non_field_errors[0]
+      : data.non_field_errors;
+  }
+
+  if (data && typeof data === "object") {
+
+    const firstKey = Object.keys(data)[0];
+
+    if (firstKey) {
+
+      const value = data[firstKey];
+
+      if (Array.isArray(value)) {
+        return String(value[0] || fallback);
+      }
+
+      if (typeof value === "string") {
+        return value;
+      }
+    }
+  }
+
+  return fallback;
+}
+
+// ==========================================================
+// NORMALISATION LISTES
+// ==========================================================
+
+function normalizeApiList<T>(data: any): T[] {
+
+  if (Array.isArray(data)) {
+    return data;
+  }
+
+  if (Array.isArray(data?.results)) {
+    return data.results;
+  }
+
+  return [];
+}
+
+// ==========================================================
+// HOOK
+// ==========================================================
 
 export function useAssessment(
   category: "class" | "scheduled"
 ) {
 
-  const [
-    assessments,
-    setAssessments,
-  ] = useState<Assessment[]>([]);
+  // ==========================================================
+  // DONNÉES
+  // ==========================================================
 
-  const [
-    classrooms,
-    setClassrooms,
-  ] = useState<Classroom[]>([]);
+  const [assessments, setAssessments] =
+    useState<Assessment[]>([]);
 
-  const [
-    subjects,
-    setSubjects,
-  ] = useState<Subject[]>([]);
+  const [classrooms, setClassrooms] =
+    useState<Classroom[]>([]);
 
-  const [
-    terms,
-    setTerms,
-  ] = useState<Term[]>([]);
+  const [subjects, setSubjects] =
+    useState<Subject[]>([]);
 
-  const [
-    form,
-    setForm,
-  ] = useState<AssessmentFormData>(
-    INITIAL_FORM
-  );
+  const [terms, setTerms] =
+    useState<Term[]>([]);
 
-  const [
-    filters,
-    setFilters,
-  ] = useState<AssessmentFilters>(
-    INITIAL_FILTERS
-  );
+  // ==========================================================
+  // FORMULAIRE
+  // ==========================================================
 
-  const [
-    editingAssessment,
-    setEditingAssessment,
-  ] = useState<Assessment | null>(
-    null
-  );
+  const [form, setForm] =
+    useState<AssessmentFormData>({
+      ...INITIAL_FORM,
+      category,
+    });
 
-  const [
-    loading,
-    setLoading,
-  ] = useState(true);
+  const [filters, setFilters] =
+    useState<AssessmentFilters>(INITIAL_FILTERS);
 
-  const [
-    submitting,
-    setSubmitting,
-  ] = useState(false);
+  const [editingAssessment, setEditingAssessment] =
+    useState<Assessment | null>(null);
+
+  // ==========================================================
+  // ÉTATS
+  // ==========================================================
+
+  const [loading, setLoading] = useState(true);
+
+  const [submitting, setSubmitting] = useState(false);
+
+  const [error, setError] = useState("");
+
+  // ==========================================================
+  // PAGINATION
+  // ==========================================================
 
   const [currentPage, setCurrentPage] = useState(1);
-const [totalItems, setTotalItems] = useState(0);
-const pageSize = 10;
 
-const totalPages = Math.max(
-  1,
-  Math.ceil(totalItems / pageSize)
-);
+  const [totalItems, setTotalItems] = useState(0);
 
-  const [
-    error,
-    setError,
-  ] = useState("");
+  const totalPages = Math.max(
+    1,
+    Math.ceil(totalItems / PAGE_SIZE)
+  );
 
   // ==========================================================
-  // CHARGEMENT
+  // SUMMARY
   // ==========================================================
-  const loadData = useCallback(
-    async () => {
+
+  const [summary, setSummary] =
+    useState<AssessmentSummary>(INITIAL_SUMMARY);
+
+  // ==========================================================
+  // CHARGEMENT DES ÉVALUATIONS
+  // ==========================================================
+
+  const loadAssessments = useCallback(
+    async (page = currentPage) => {
+
       try {
+
         setLoading(true);
         setError("");
-  
-        const [
-          assessmentsRes,
-          classroomsRes,
-          subjectsRes,
-          termsRes,
-        ] = await Promise.all([
-          api.get("/academics/assessments/", {
+
+        const response = await api.get(
+          "/academics/assessments/",
+          {
             params: {
               category,
-              page: currentPage,
-              page_size: pageSize,
-              classroom: filters.classroom || undefined,
-              subject: filters.subject || undefined,
-              term: filters.term || undefined,
+
+              page,
+
+              page_size: PAGE_SIZE,
+
+              classroom:
+                filters.classroom || undefined,
+
+              subject:
+                filters.subject || undefined,
+
+              term:
+                filters.term || undefined,
+
               assessment_type:
                 filters.assessment_type || undefined,
             },
-          }),
-  
-          api.get("/students/classrooms/"),
-          api.get("/academics/subjects/"),
-          api.get("/academics/terms/"),
-        ]);
-  
-        const assessmentData = assessmentsRes.data;
-  
+          }
+        );
+
+        const data = response.data;
+
+        // --------------------------------------------------
+        // ÉVALUATIONS DE LA PAGE
+        // --------------------------------------------------
+
         setAssessments(
-          assessmentData.results ?? []
+          normalizeApiList<Assessment>(
+            data.results
+          )
         );
-  
+
+        // --------------------------------------------------
+        // TOTAL
+        // --------------------------------------------------
+
         setTotalItems(
-          assessmentData.count ?? 0
+          data.count ?? 0
         );
-  
-        setClassrooms(
-          classroomsRes.data.results ??
-          classroomsRes.data
-        );
-  
-        setSubjects(
-          subjectsRes.data.results ??
-          subjectsRes.data
-        );
-  
-        setTerms(
-          termsRes.data.results ??
-          termsRes.data
-        );
-  
-      } catch (error) {
+
+        // --------------------------------------------------
+        // SUMMARY FOURNI PAR LE BACKEND
+        // --------------------------------------------------
+
+        if (data.summary) {
+
+          setSummary({
+            total: data.summary.total ?? 0,
+            homework: data.summary.homework ?? 0,
+            test: data.summary.test ?? 0,
+            exam: data.summary.exam ?? 0,
+          });
+
+        } else {
+
+          // Compatibilité temporaire si l'ancien backend
+          // ne renvoie pas encore le summary.
+
+          setSummary({
+            ...INITIAL_SUMMARY,
+            total: data.count ?? 0,
+          });
+
+        }
+
+      } catch (error: any) {
+
         console.error(
           "Erreur chargement évaluations :",
-          error
+          error?.response?.data || error
         );
-  
-        setError(
+
+        const message = getErrorMessage(
+          error,
           "Impossible de charger les évaluations."
         );
+
+        setError(message);
+
+        setAssessments([]);
+
+        setTotalItems(0);
+
+        setSummary(INITIAL_SUMMARY);
+
       } finally {
+
         setLoading(false);
+
       }
+
     },
     [
       category,
@@ -207,12 +312,82 @@ const totalPages = Math.max(
     ]
   );
 
+  // ==========================================================
+  // CHARGEMENT DES DONNÉES DE RÉFÉRENCE
+  // Exécuté une seule fois au montage.
+  // ==========================================================
+
+  const loadReferenceData = useCallback(
+    async () => {
+
+      try {
+
+        const [
+          classroomsRes,
+          subjectsRes,
+          termsRes,
+        ] = await Promise.all([
+
+          api.get("/students/classrooms/"),
+
+          api.get("/academics/subjects/"),
+
+          api.get("/academics/terms/"),
+
+        ]);
+
+        setClassrooms(
+          normalizeApiList<Classroom>(
+            classroomsRes.data
+          )
+        );
+
+        setSubjects(
+          normalizeApiList<Subject>(
+            subjectsRes.data
+          )
+        );
+
+        setTerms(
+          normalizeApiList<Term>(
+            termsRes.data
+          )
+        );
+
+      } catch (error: any) {
+
+        console.error(
+          "Erreur chargement données de référence :",
+          error?.response?.data || error
+        );
+
+        setError(
+          getErrorMessage(
+            error,
+            "Impossible de charger les classes, matières et périodes."
+          )
+        );
+
+      }
+
+    },
+    []
+  );
+
+  // ==========================================================
+  // FILTRES
+  // ==========================================================
+
   const handleFiltersChange = (
     newFilters: AssessmentFilters
   ) => {
+
     setFilters(newFilters);
+
     setCurrentPage(1);
+
   };
+
   // ==========================================================
   // RESET
   // ==========================================================
@@ -222,11 +397,8 @@ const totalPages = Math.max(
     setEditingAssessment(null);
 
     setForm({
-
       ...INITIAL_FORM,
-
       category,
-
     });
 
   };
@@ -239,41 +411,25 @@ const totalPages = Math.max(
     assessment: Assessment
   ) => {
 
-    setEditingAssessment(
-      assessment
-    );
+    setEditingAssessment(assessment);
 
     setForm({
 
-      classroom:
-        assessment.classroom,
+      classroom: assessment.classroom,
 
-      /**
-       * Si aucune groupe n'est associé,
-       * on utilise une chaîne vide pour
-       * le SearchSelect.
-       */
       classroom_group:
-        assessment.classroom_group ??
-        "",
+        assessment.classroom_group ?? "",
 
-      subject:
-        assessment.subject,
+      subject: assessment.subject,
 
-      term:
-        assessment.term,
-
-      /*title:
-        assessment.title,*/
+      term: assessment.term,
 
       assessment_type:
         assessment.assessment_type,
 
-      max_score:
-        assessment.max_score,
+      max_score: assessment.max_score,
 
-      weight:
-        assessment.weight,
+      weight: assessment.weight,
 
       date_assessment:
         assessment.date_assessment,
@@ -292,35 +448,23 @@ const totalPages = Math.max(
 
     return {
 
-      classroom:
-        form.classroom,
+      classroom: form.classroom,
 
-      /**
-       * "" signifie toute la classe.
-       *
-       * On envoie donc null au backend.
-       */
       classroom_group:
         form.classroom_group
           ? form.classroom_group
           : null,
 
-      subject:
-        form.subject,
+      subject: form.subject,
 
-      term:
-        form.term,
-
-      /*title:form.title,*/
+      term: form.term,
 
       assessment_type:
         form.assessment_type,
 
-      max_score:
-        form.max_score,
+      max_score: form.max_score,
 
-      weight:
-        form.weight,
+      weight: form.weight,
 
       date_assessment:
         form.date_assessment,
@@ -335,195 +479,146 @@ const totalPages = Math.max(
   // CRÉATION / MODIFICATION
   // ==========================================================
 
-  const saveAssessment =
-    async () => {
+  const saveAssessment = async (): Promise<boolean> => {
 
-      try {
+    try {
 
-        setSubmitting(true);
+      setSubmitting(true);
 
-        setError("");
+      setError("");
 
-        const payload =
-          buildPayload();
+      const payload = buildPayload();
 
-        // ----------------------------------------------------
-        // MODIFICATION
-        // ----------------------------------------------------
+      if (editingAssessment) {
 
-        if (editingAssessment) {
-
-          await api.patch(
-
-            `/academics/assessments/${editingAssessment.id}/`,
-
-            payload
-
-          );
-
-        }
-
-        // ----------------------------------------------------
-        // CRÉATION
-        // ----------------------------------------------------
-
-        else {
-
-          await api.post(
-
-            "/academics/assessments/",
-
-            payload
-
-          );
-
-        }
-
-        resetForm();
-
-        await loadData();
-
-      } catch (error: any) {
-          console.error(
-          "Erreur sauvegarde évaluation :",
-          error?.response?.data ||
-          error
+        await api.patch(
+          `/academics/assessments/${editingAssessment.id}/`,
+          payload
         );
 
-        const data =
-          error?.response?.data;
-        let errorss = error?.response?.data.non_field_errors[0]
-        let message =
-          editingAssessment
-            ? "Impossible de modifier l'évaluation."
-            : "Impossible de créer l'évaluation.";
+      } else {
 
-        if (data?.classroom_group) {
-
-          message = Array.isArray(
-            data.classroom_group
-          )
-            ? data.classroom_group[0]
-            : data.classroom_group;
-
-        } else if (data?.classroom) {
-
-          message = Array.isArray(
-            data.classroom
-          )
-            ? data.classroom[0]
-            : data.classroom;
-
-        } else if (data?.subject) {
-
-          message = Array.isArray(
-            data.subject
-          )
-            ? data.subject[0]
-            : data.subject;
-
-        } else if (data?.detail) {
-
-          message =
-            data.detail;
-
-        }
-
-        setError(errorss);
-
-      } finally {
-
-        setSubmitting(false);
+        await api.post(
+          "/academics/assessments/",
+          payload
+        );
 
       }
 
-    };
+      resetForm();
+
+      // Après une création ou modification,
+      // actualiser la première page et les statistiques.
+
+      setCurrentPage(1);
+
+      await loadAssessments(1);
+
+      return true;
+
+    } catch (error: any) {
+
+      console.error(
+        "Erreur sauvegarde évaluation :",
+        error?.response?.data || error
+      );
+
+      const message = getErrorMessage(
+        error,
+        editingAssessment
+          ? "Impossible de modifier l'évaluation."
+          : "Impossible de créer l'évaluation."
+      );
+
+      setError(message);
+
+      return false;
+
+    } finally {
+
+      setSubmitting(false);
+
+    }
+
+  };
 
   // ==========================================================
   // PUBLICATION
   // ==========================================================
 
-  const publishAssessment =
-    async (
-      id: string
-    ) => {
+  const publishAssessment = async (
+    id: string
+  ) => {
 
-      try {
+    try {
 
-        setError("");
+      setError("");
 
-        await api.post(
+      await api.post(
+        `/academics/assessments/${id}/publish/`
+      );
 
-          `/academics/assessments/${id}/publish/`
+      await loadAssessments();
 
-        );
+    } catch (error: any) {
 
-        await loadData();
+      console.error(
+        "Erreur publication :",
+        error?.response?.data || error
+      );
 
-      } catch (error: any) {
-
-        console.error(
-          "Erreur publication :",
-          error?.response?.data ||
-          error
-        );
-
-        setError(
-          error?.response?.data?.detail ||
+      setError(
+        getErrorMessage(
+          error,
           "Impossible de publier l'évaluation."
-        );
+        )
+      );
 
-      }
+    }
 
-    };
+  };
 
   // ==========================================================
   // SUPPRESSION
   // ==========================================================
 
-  const deleteAssessment =
-    async (
-      id: string
-    ) => {
+  const deleteAssessment = async (
+    id: string
+  ) => {
 
-      if (
-        !confirm(
-          "Supprimer cette évaluation ?"
-        )
-      ) {
+    if (
+      !confirm("Supprimer cette évaluation ?")
+    ) {
+      return;
+    }
 
-        return;
+    try {
 
-      }
+      setError("");
 
-      try {
+      await api.delete(
+        `/academics/assessments/${id}/`
+      );
 
-        setError("");
+      await loadAssessments();
 
-        await api.delete(
+    } catch (error: any) {
 
-          `/academics/assessments/${id}/`
+      console.error(
+        "Erreur suppression :",
+        error?.response?.data || error
+      );
 
-        );
-
-        await loadData();
-
-      } catch (error: any) {
-
-        console.error(
-          "Erreur suppression :",
-          error?.response?.data ||
-          error
-        );
-
-        setError(
-          error?.response?.data?.detail ||
+      setError(
+        getErrorMessage(
+          error,
           "Impossible de supprimer l'évaluation."
-        );
+        )
+      );
 
-      }
+    }
 
-    };
+  };
 
   // ==========================================================
   // FERMETURE ÉDITION
@@ -536,45 +631,24 @@ const totalPages = Math.max(
   };
 
   // ==========================================================
-  // FILTRES
+  // INITIALISATION DES DONNÉES DE RÉFÉRENCE
   // ==========================================================
 
+  useEffect(() => {
+
+    loadReferenceData();
+
+  }, [loadReferenceData]);
+
   // ==========================================================
-  // SUMMARY
-  // ==========================================================
-  const summary = useMemo<AssessmentSummary>(
-    () => ({
-      total: totalItems,
-  
-      homework: assessments.filter(
-        (assessment) =>
-          assessment.assessment_type === "homework"
-      ).length,
-  
-      test: assessments.filter(
-        (assessment) =>
-          assessment.assessment_type === "test"
-      ).length,
-  
-      exam: assessments.filter(
-        (assessment) =>
-          assessment.assessment_type === "exam"
-      ).length,
-    }),
-    [assessments, totalItems]
-  );
-  // ==========================================================
-  // INITIALISATION
+  // CHARGEMENT DES ÉVALUATIONS
   // ==========================================================
 
-  useEffect(
-    () => {
+  useEffect(() => {
 
-      loadData();
+    loadAssessments();
 
-    },
-    [loadData]
-  );
+  }, [loadAssessments]);
 
   // ==========================================================
   // RETURN
@@ -583,7 +657,7 @@ const totalPages = Math.max(
   return {
 
     assessments,
-      
+
     classrooms,
 
     subjects,
@@ -628,8 +702,7 @@ const totalPages = Math.max(
 
     closeEdition,
 
-    reload:
-      loadData,
+    reload: loadAssessments,
 
   };
 
