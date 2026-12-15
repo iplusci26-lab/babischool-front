@@ -28,6 +28,21 @@ type TabType =
   | "assessment"
   | "homework";
 
+/** Retourne l'identifiant de classe, que l'API renvoie une FK simple
+ *  (classroom: 12), un champ classroom_id ou un objet imbriqué.
+ */
+const getClassroomId = (item: any): string => {
+  const classroomId =
+    item?.classroom_id ??
+    (typeof item?.classroom === "object"
+      ? item.classroom?.id
+      : item?.classroom);
+
+  return classroomId === null || classroomId === undefined
+    ? ""
+    : String(classroomId);
+};
+
 
 export default function GradesPage() {
 
@@ -53,6 +68,14 @@ export default function GradesPage() {
   ] = useState<any[]>(
     []
   );
+
+  // Les classes sont chargées indépendamment des évaluations :
+  // la liste des évaluations est paginée et ne contient pas forcément
+  // une évaluation pour chacune des classes sur la première page.
+  const [
+    classrooms,
+    setClassrooms,
+  ] = useState<any[]>([]);
 
   const [
     selected,
@@ -249,7 +272,7 @@ const groups = useMemo(() => {
           (item) =>
             item.classroom_group &&
             (!classroomFilter ||
-              item.classroom_name === classroomFilter)
+              getClassroomId(item) === String(classroomFilter))
         )
         .map((item) => [
           item.classroom_group,
@@ -424,6 +447,57 @@ const filteredGrades = useMemo(() => {
       }
 
     };
+
+
+  // ==========================================================
+  // CHARGER TOUTES LES CLASSES
+  // ==========================================================
+
+  const loadClassrooms = async () => {
+    try {
+      const allClassrooms: any[] = [];
+      const visitedPages = new Set<string>();
+      let nextUrl: string | null = "/students/classrooms/";
+
+      // L'endpoint peut lui aussi être paginé. On suit le champ "next"
+      // jusqu'à récupérer toutes les classes accessibles à l'utilisateur.
+      while (nextUrl && !visitedPages.has(nextUrl)) {
+        visitedPages.add(nextUrl);
+
+        const response: any = await api.get(nextUrl);
+        const responseData: any = response.data;
+        const pageData = responseData?.results ?? responseData;
+
+        if (Array.isArray(pageData)) {
+          allClassrooms.push(...pageData);
+        } else if (pageData && typeof pageData === "object") {
+          // Tolère aussi une réponse enveloppée dans { data: [...] }.
+          const nestedData = pageData.data;
+          if (Array.isArray(nestedData)) {
+            allClassrooms.push(...nestedData);
+          }
+        }
+
+        nextUrl = responseData?.next ?? null;
+      }
+
+      // Déduplication par identifiant, sans fusionner deux classes
+      // qui auraient le même libellé.
+      const uniqueClassrooms = Array.from(
+        new Map(
+          allClassrooms
+            .filter((classroom) => classroom?.id !== null && classroom?.id !== undefined)
+            .map((classroom) => [String(classroom.id), classroom])
+        ).values()
+      );
+
+      setClassrooms(uniqueClassrooms);
+    } catch (error) {
+      console.error("Erreur chargement des classes :", error);
+      toast.error("Impossible de charger les classes.");
+      setClassrooms([]);
+    }
+  };
 
 
   // ==========================================================
@@ -813,6 +887,8 @@ const filteredGrades = useMemo(() => {
   useEffect(
     () => {
 
+      loadClassrooms();
+
       loadAssessments();
 
       loadTerms();
@@ -828,30 +904,8 @@ const filteredGrades = useMemo(() => {
   // FILTRES DISPONIBLES ÉVALUATIONS
   // ==========================================================
 
-  const classrooms =
-    useMemo(
-      () => {
-
-        return Array.from(
-          new Set(
-            assessments
-              .map(
-                (
-                  item
-                ) =>
-                  item.classroom_name
-              )
-              .filter(
-                Boolean
-              )
-          )
-        );
-
-      },
-      [
-        assessments
-      ]
-    );
+  // La liste des classes provient maintenant de /students/classrooms/
+  // et non des évaluations présentes sur la première page paginée.
 
 
   const subjects =
@@ -884,31 +938,10 @@ const filteredGrades = useMemo(() => {
   // FILTRES DISPONIBLES EXERCICES
   // ==========================================================
 
-  const homeworkClassrooms =
-    useMemo(
-      () => {
-
-        return Array.from(
-          new Set(
-            homeworks
-              .map(
-                (
-                  item
-                ) =>
-                  item.classroom_name
-              )
-              .filter(
-                Boolean
-              )
-          )
-        );
-
-      },
-      [
-        homeworks
-      ]
-    );
-
+  // Comme pour les évaluations, le filtre des classes utilise la liste
+  // complète chargée depuis /students/classrooms/ et les identifiants.
+  // Cela évite de masquer les classes sans exercice dans la page courante
+  // et de fusionner des classes portant le même nom.
 
   const homeworkSubjects =
     useMemo(
@@ -993,9 +1026,7 @@ const filteredGrades = useMemo(() => {
 
             const matchesClassroom =
               !classroomFilter ||
-
-              item.classroom_name ===
-                classroomFilter;
+              getClassroomId(item) === String(classroomFilter);
 
 
             const matchesSubject =
@@ -1126,9 +1157,7 @@ const filteredGrades = useMemo(() => {
 
             const matchesClassroom =
               !homeworkClassroomFilter ||
-
-              item.classroom_name ===
-                homeworkClassroomFilter;
+              getClassroomId(item) === String(homeworkClassroomFilter);
 
 
             // -----------------------------------------------
@@ -1226,9 +1255,9 @@ const filteredGrades = useMemo(() => {
 
     Boolean(
       statusFilter
-    );
+    ) ||
 
-    Boolean(groupFilter)
+    Boolean(groupFilter);
 
 
   // ==========================================================
@@ -2212,28 +2241,17 @@ const progress  = allGradesEntered
                   </option>
 
 
-                  {classrooms.map(
-                    (
-                      classroom
-                    ) => (
-
-                      <option
-                        key={
-                          classroom
-                        }
-                        value={
-                          classroom
-                        }
-                      >
-
-                        {
-                          classroom
-                        }
-
-                      </option>
-
-                    )
-                  )}
+                  {classrooms.map((classroom) => (
+                    <option
+                      key={classroom.id}
+                      value={String(classroom.id)}
+                    >
+                      {classroom.name ??
+                        classroom.classroom_name ??
+                        classroom.label ??
+                        `Classe ${classroom.id}`}
+                    </option>
+                  ))}
 
                 </select>
                   
@@ -3313,28 +3331,14 @@ const progress  = allGradesEntered
                   </option>
 
 
-                  {homeworkClassrooms.map(
-                    (
-                      classroom
-                    ) => (
-
-                      <option
-                        key={
-                          classroom
-                        }
-                        value={
-                          classroom
-                        }
-                      >
-
-                        {
-                          classroom
-                        }
-
-                      </option>
-
-                    )
-                  )}
+                  {classrooms.map((classroom) => (
+                    <option
+                      key={classroom.id}
+                      value={String(classroom.id)}
+                    >
+                      {classroom.name}
+                    </option>
+                  ))}
 
                 </select>
 
