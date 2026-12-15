@@ -28,19 +28,17 @@ type TabType =
   | "assessment"
   | "homework";
 
-/** Retourne l'identifiant de classe, que l'API renvoie une FK simple
- *  (classroom: 12), un champ classroom_id ou un objet imbriqué.
- */
-const getClassroomId = (item: any): string => {
-  const classroomId =
-    item?.classroom_id ??
+/** Retourne le nom de la classe, quelle que soit la forme renvoyée par l'API. */
+const getClassroomName = (item: any): string => {
+  const classroomName =
+    item?.classroom_name ??
     (typeof item?.classroom === "object"
-      ? item.classroom?.id
+      ? item.classroom?.name ?? item.classroom?.classroom_name
       : item?.classroom);
 
-  return classroomId === null || classroomId === undefined
+  return classroomName === null || classroomName === undefined
     ? ""
-    : String(classroomId);
+    : String(classroomName).trim();
 };
 
 
@@ -272,7 +270,7 @@ const groups = useMemo(() => {
           (item) =>
             item.classroom_group &&
             (!classroomFilter ||
-              getClassroomId(item) === String(classroomFilter))
+              getClassroomName(item) === String(classroomFilter).trim())
         )
         .map((item) => [
           item.classroom_group,
@@ -481,13 +479,22 @@ const filteredGrades = useMemo(() => {
         nextUrl = responseData?.next ?? null;
       }
 
-      // Déduplication par identifiant, sans fusionner deux classes
-      // qui auraient le même libellé.
+      // Le nom est l'identifiant fonctionnel d'une classe dans une école.
+      // On déduplique donc par nom, sans dépendre de l'ID technique.
       const uniqueClassrooms = Array.from(
         new Map(
           allClassrooms
-            .filter((classroom) => classroom?.id !== null && classroom?.id !== undefined)
-            .map((classroom) => [String(classroom.id), classroom])
+            .map((classroom) => ({
+              ...classroom,
+              name: String(
+                classroom?.name ??
+                classroom?.classroom_name ??
+                classroom?.label ??
+                ""
+              ).trim(),
+            }))
+            .filter((classroom) => classroom.name)
+            .map((classroom) => [classroom.name, classroom])
         ).values()
       );
 
@@ -1026,7 +1033,7 @@ const filteredGrades = useMemo(() => {
 
             const matchesClassroom =
               !classroomFilter ||
-              getClassroomId(item) === String(classroomFilter);
+              getClassroomName(item) === String(classroomFilter).trim();
 
 
             const matchesSubject =
@@ -1157,7 +1164,7 @@ const filteredGrades = useMemo(() => {
 
             const matchesClassroom =
               !homeworkClassroomFilter ||
-              getClassroomId(item) === String(homeworkClassroomFilter);
+              getClassroomName(item) === String(homeworkClassroomFilter).trim();
 
 
             // -----------------------------------------------
@@ -2243,8 +2250,8 @@ const progress  = allGradesEntered
 
                   {classrooms.map((classroom) => (
                     <option
-                      key={classroom.id}
-                      value={String(classroom.id)}
+                      key={classroom.name}
+                      value={classroom.name}
                     >
                       {classroom.name ??
                         classroom.classroom_name ??
@@ -3333,8 +3340,8 @@ const progress  = allGradesEntered
 
                   {classrooms.map((classroom) => (
                     <option
-                      key={classroom.id}
-                      value={String(classroom.id)}
+                      key={classroom.name}
+                      value={classroom.name}
                     >
                       {classroom.name}
                     </option>
