@@ -511,45 +511,39 @@ const filteredGrades = useMemo(() => {
   // CHARGER LES ÉVALUATIONS
   // ==========================================================
 
-  const loadAssessments =
-    async () => {
+  const loadAssessments = async () => {
+    try {
+      const allAssessments: any[] = [];
+      const visitedPages = new Set<string>();
+      let nextUrl: string | null = "/academics/assessments/";
 
-      try {
+      // L'endpoint des évaluations est paginé : on parcourt toutes les pages
+      // pour disposer des évaluations de toutes les classes.
+      while (nextUrl && !visitedPages.has(nextUrl)) {
+        visitedPages.add(nextUrl);
 
-        const res =
-          await api.get(
-            "/academics/assessments/"
-          );
+        const response: any = await api.get(nextUrl);
+        const responseData: any = response.data;
+        const pageData = responseData?.results ?? responseData;
 
-        const data =
-          res.data?.results ||
-          res.data ||
-          [];
+        if (Array.isArray(pageData)) {
+          allAssessments.push(...pageData);
+        } else if (pageData && typeof pageData === "object") {
+          const nestedData = pageData.data;
+          if (Array.isArray(nestedData)) {
+            allAssessments.push(...nestedData);
+          }
+        }
 
-        setAssessments(
-          Array.isArray(
-            data
-          )
-            ? data
-            : []
-        );
-
-      } catch (
-        error
-      ) {
-
-        console.error(
-          "Erreur chargement évaluations :",
-          error
-        );
-
-        toast.error(
-          "Impossible de charger les évaluations."
-        );
-
+        nextUrl = responseData?.next ?? null;
       }
 
-    };
+      setAssessments(allAssessments);
+    } catch (error) {
+      console.error("Erreur chargement évaluations :", error);
+      toast.error("Impossible de charger les évaluations.");
+    }
+  };
 
 
   // ==========================================================
@@ -945,10 +939,8 @@ const filteredGrades = useMemo(() => {
   // FILTRES DISPONIBLES EXERCICES
   // ==========================================================
 
-  // Comme pour les évaluations, le filtre des classes utilise la liste
-  // complète chargée depuis /students/classrooms/ et les identifiants.
-  // Cela évite de masquer les classes sans exercice dans la page courante
-  // et de fusionner des classes portant le même nom.
+  // Le filtre des exercices utilise également la liste complète des classes,
+  // chargée depuis /students/classrooms/ et identifiée par nom.
 
   const homeworkSubjects =
     useMemo(
